@@ -16,6 +16,8 @@ Bock wird automatisch gezählt, Abrechnung in Euro, alle Abende in einer Datenba
 | `tools/import_excel.py` | Erzeugt `data/altdaten.json` aus den Excel-Dateien und prüft die Abrechnung gegen Excel |
 | `tools/make_icons.py` | Erzeugt die Icons |
 | `tools/make_qr.py` | Erzeugt `icons/qr.svg` (QR-Code mit App-Link, in der App unter ⚙️ → „App weitergeben“) |
+| `tools/requirements.txt` | Python-Abhängigkeiten nur für die Skripte (`pip install -r tools/requirements.txt`) |
+| `docs/STAND.md` | Projektstand, Entscheidungen, Architektur – Einstieg für die Weiterentwicklung |
 
 ## Regeln, wie sie umgesetzt sind
 
