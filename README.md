@@ -15,6 +15,7 @@ Bock wird automatisch gezählt, Abrechnung in Euro, alle Abende in einer Datenba
 | `data/altdaten.json` | Alle alten Excel-Abende (96 Abende, 1.704 Spiele), in der App unter ⚙️ → „Alte Excel-Abende laden“ |
 | `tools/import_excel.py` | Erzeugt `data/altdaten.json` aus den Excel-Dateien und prüft die Abrechnung gegen Excel |
 | `tools/make_icons.py` | Erzeugt die Icons |
+| `tools/make_qr.py` | Erzeugt `icons/qr.svg` (QR-Code mit App-Link, in der App unter ⚙️ → „App weitergeben“) |
 
 ## Regeln, wie sie umgesetzt sind
 
@@ -43,7 +44,8 @@ Dann im Browser `http://localhost:8000` öffnen. Vom iPhone im selben WLAN: `htt
 5. Auf dem iPhone in Safari öffnen → Teilen-Symbol → **„Zum Home-Bildschirm“**. Fertig – die App läuft dann offline und im Vollbild.
 6. In der App ⚙️ → „Alte Excel-Abende laden“, um die Historie zu übernehmen.
 
-Für Mitspieler: einfach denselben Link schicken. Jeder hat seine eigene lokale Datenbank;
+Für Mitspieler: in der App ⚙️ → **„App weitergeben“** zeigt einen QR-Code und den Link zum Teilen.
+Jeder hat seine eigene lokale Datenbank;
 der Abrechner teilt das Ergebnis über den „Teilen“-Button. Die Abrechnung zeigt, wer wie viel auf den Tisch legt
 und wer wie viel davon nimmt – Einzelzahlungen zwischen Spielern gibt es nicht.
 

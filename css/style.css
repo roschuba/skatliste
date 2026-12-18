@@ -124,3 +124,8 @@ ul.pay { list-style: none; padding: 0; } ul.pay li { display: flex; align-items:
 #toast { position: fixed; left: 50%; bottom: calc(90px + var(--safe-bottom)); transform: translate(-50%, 20px); background: var(--fg); color: var(--bg);
   padding: 10px 18px; border-radius: 999px; font-weight: 600; opacity: 0; transition: .25s; z-index: 50; pointer-events: none; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.sheet-body.center { text-align: center; }
+.qr { display: block; width: min(70vw, 300px); height: auto; margin: 10px auto; padding: 12px; background: #fff; border-radius: var(--radius); border: 1px solid var(--line); }
+.url { font-size: 15px; word-break: break-all; margin: 6px 0 14px; }
+.url a { color: var(--primary); font-weight: 600; }

@@ -4,6 +4,8 @@ import {
   finalPoints, computeEvening, formatEuro, formatDate,
 } from './skat.js';
 
+const APP_URL = 'https://roschuba.github.io/skatliste/';
+
 const DEFAULT_PLAYERS = [
   { id: 'lothar', name: 'Lothar', active: true },
   { id: 'klaus', name: 'Klaus', active: true },
@@ -298,11 +300,25 @@ function menuSheet(sh) {
     </div>`;
 }
 
+function shareAppSheet() {
+  const url = APP_URL;
+  return `<div class="sheet-head"><span></span><strong>App weitergeben</strong><button class="link strong" data-action="close-sheet">Fertig</button></div>
+    <div class="sheet-body center">
+      <p class="muted small">Mitspieler scannen den Code mit der iPhone-Kamera, öffnen den Link in Safari und wählen „Teilen → Zum Home-Bildschirm“.</p>
+      <img class="qr" src="icons/qr.svg" alt="QR-Code mit Link zur App">
+      <p class="url"><a href="${url}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a></p>
+      <div class="row">
+        <button class="btn grow" data-action="copy" data-text="${esc(url)}">Link kopieren</button>
+        <button class="btn primary grow" data-action="share" data-text="${esc('Skatliste – unsere Skat-App: ' + url)}" data-url="${esc(url)}">Teilen</button>
+      </div>
+    </div>`;
+}
+
 function renderSheet() {
   const sh = state.sheet;
   if (!sh) return '';
-  const inner = sh.kind === 'game' ? gameSheet(sh) : sh.kind === 'settlement' ? settlementSheet(sh) : sh.kind === 'player' ? playerSheet(sh) : menuSheet(sh);
-  return `<div class="backdrop" data-action="close-sheet"></div><section class="sheet">${inner}</section>`;
+  const kinds = { game: gameSheet, settlement: settlementSheet, player: playerSheet, menu: menuSheet, shareApp: shareAppSheet };
+  return `<div class="backdrop" data-action="close-sheet"></div><section class="sheet">${kinds[sh.kind](sh)}</section>`;
 }
 
 // ---------- Statistik ----------
@@ -371,6 +387,9 @@ function viewSettings() {
     </div>
     <p class="muted small">${state.evenings.length} Abende · ${state.evenings.reduce((s, e) => s + e.games.length, 0)} Spiele gespeichert. Die Daten liegen nur auf diesem Gerät – regelmäßig exportieren!</p>
     <button class="btn danger" data-action="wipe">Alle Daten löschen</button>
+
+    <h2>App weitergeben</h2>
+    <button class="btn" data-action="share-app">📱 QR-Code &amp; Link für Mitspieler anzeigen</button>
     <p class="muted small center">Skatliste · Prototyp v0.1</p>
   </main>`;
 }
@@ -470,10 +489,14 @@ const actions = {
   },
   'share': async d => {
     try {
-      if (navigator.share) await navigator.share({ text: d.text });
+      if (navigator.share) await navigator.share(d.url ? { title: 'Skatliste', text: d.text, url: d.url } : { text: d.text });
       else { await navigator.clipboard.writeText(d.text); toast('In Zwischenablage kopiert'); }
     } catch { /* abgebrochen */ }
   },
+  'copy': async d => {
+    try { await navigator.clipboard.writeText(d.text); toast('Link kopiert'); } catch { toast('Kopieren nicht möglich'); }
+  },
+  'share-app': () => { state.sheet = { kind: 'shareApp' }; render(); },
   'close-sheet': () => { state.sheet = null; render(); },
   'add-player': () => { state.sheet = { kind: 'player', id: null, name: '', active: true }; render(); },
   'edit-player': d => { const p = state.players.find(x => x.id === d.id); state.sheet = { kind: 'player', ...p }; render(); },

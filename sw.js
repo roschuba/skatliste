@@ -1,9 +1,9 @@
 // Service Worker: App-Shell offline verfügbar machen (Cache first, im Hintergrund aktualisieren).
-const VERSION = 'skatliste-v0.1.0';
+const VERSION = 'skatliste-v0.1.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css', './js/app.js', './js/skat.js', './js/db.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/qr.svg',
   './data/altdaten.json',
 ];
 
