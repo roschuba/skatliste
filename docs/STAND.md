@@ -1,6 +1,6 @@
 # Skatliste – Projektstand und Übergabe
 
-Stand: 18.12.2026 · Version v0.1.1 · Live: https://roschuba.github.io/skatliste/
+Stand: 21.12.2026 · Version v0.2.1 · Ziel: https://skat.roschuba.de/
 
 Diese Datei dient der Übergabe zwischen Entwicklungsumgebungen (Windows-PC → VM ubuntu-dev)
 und als Gedächtnis für die Weiterarbeit mit Copilot. Für Bedienung und Deployment siehe [README.md](../README.md).
@@ -21,12 +21,12 @@ Excel-Logik, die exakt nachgebaut wurde (`js/skat.js` → `computeEvening`):
 
 | Thema | Entscheidung |
 |---|---|
-| Technologie | PWA (HTML/CSS/JS ohne Build, IndexedDB), Hosting GitHub Pages, Installation via „Zum Home-Bildschirm“ |
+| Technologie | PWA (HTML/CSS/JS ohne Build, IndexedDB), Hosting auf eigenem Webspace, Installation via „Zum Home-Bildschirm“ |
 | Punkteingabe | Rechner (Spielart, Spitzen, Hand/Schneider/Schwarz/Ouvert, Kontra/Re, Gewonnen/Verloren); importierte Spiele haben `mode: 'manual'` mit festem Endwert |
 | Verlorenes Spiel | zählt doppelt (×−2), abschaltbar |
 | Bock | Bockspiel = Punkte ×2. Bockrunde = Spieleranzahl Spiele (einstellbar). Auslöser: einfacher Spielwert ≥ 100, 60 Augen, **verlorenes Kontra = Alleinspieler verliert ein Spiel, gegen das ein Gegenspieler Kontra gegeben hat** (nicht umgekehrt!). Mehrere Auslöser addieren sich, manuelles Auslösen möglich, eingepasste Spiele verbrauchen keinen Bock. |
 | Abrechnung | **Keine** Paarzahlungen („wer zahlt wem“). Stattdessen: Verlierer legen ihren Betrag auf den Tisch, Gewinner nehmen ihren Anteil. Anzeige: „Auf den Tisch legen“ / „Vom Tisch nehmen“. |
-| Altdaten | Alle Excel-Abende importiert (`data/altdaten.json`, 96 Abende, 1.704 Spiele; 19 leere Dateien übersprungen; bei Datumsduplikaten die Datei mit den meisten Spielen) |
+| Altdaten | Historische Excel-Abende liegen weiterhin in `data/altdaten.json`, dürfen aber nicht veröffentlicht werden. Der eigene Club übernimmt seine Daten per Sicherungsimport. |
 | Weitergabe | ⚙️ → „App weitergeben“: QR-Code (`icons/qr.svg`) + Link + Teilen-Button |
 
 ## Architektur
@@ -39,11 +39,14 @@ js/app.js               UI: Hash-Router (#/ #/new #/evening/:id #/stats #/settin
 css/style.css           Mobile-first, Dark Mode, iOS safe-area
 sw.js                   Service Worker (Cache first + Netz-Update) – VERSION bei jeder Änderung hochzählen!
 manifest.webmanifest    PWA-Manifest
+version.json            Online-Versionsinformation für die Updateprüfung
 icons/                  App-Icons (generiert), qr.svg
-data/altdaten.json      Import der Excel-Abende
+data/altdaten.json      Historische Daten, nicht auf den Webspace hochladen
 tools/import_excel.py   Excel → altdaten.json (braucht openpyxl + Zugriff auf die Excel-Dateien)
 tools/make_icons.py     Icons ohne Abhängigkeiten erzeugen
 tools/make_qr.py        QR-Code erzeugen (braucht segno)
+tools/build_webspace.py Upload-ZIP mit App-Dateien ohne Altdaten erstellen
+tools/upload_webspace.py dieselbe Freigabeliste per SFTP hochladen
 ```
 
 Datenmodell (IndexedDB, alles Berechnete wird live gerechnet, nie gespeichert):
@@ -62,9 +65,10 @@ an die `actions`-Tabelle; Sheets (Bottom-Sheets) über `state.sheet = { kind, ..
 ## Arbeitsweise / Qualitätssicherung
 
 - Lokal testen: `python3 -m http.server 8000` im Projektordner, Browser im Mobil-Viewport (390×844).
-- Nach Änderungen an `js/`, `css/`, `index.html`: `VERSION` in `sw.js` erhöhen, sonst bleibt auf installierten iPhones die alte Version im Cache.
+- Für jede Veröffentlichung die Version in `js/app.js`, `sw.js` und `version.json` identisch erhöhen; `version.json` zuletzt hochladen.
 - Referenzabend zum Gegenprüfen: `#/evening/xlsx-2026-10-06` muss ergeben Lothar −0,26 € · Klaus −1,34 € · Rolf 0,50 € · Gerhard 1,10 €, Bock-Countdown 4 → 7,6,5,4,3,2,1 → 4 → 3,2,1.
-- Deployment = `git push` auf `main`; GitHub Pages baut in ~1 Minute.
+- Deployment auf den Webspace: VS-Code-Task „Skatliste: Auf Webspace hochladen“ oder ZIP
+  gemäß README; nur Dateien aus der Freigabeliste in `tools/build_webspace.py` veröffentlichen.
 - Commits mit Trailer `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
 
 ## Bekannte Lücken / Ideen für später

@@ -4,14 +4,8 @@ import {
   finalPoints, computeEvening, formatEuro, formatDate,
 } from './skat.js';
 
-const APP_URL = 'https://roschuba.github.io/skatliste/';
-
-const DEFAULT_PLAYERS = [
-  { id: 'lothar', name: 'Lothar', active: true },
-  { id: 'klaus', name: 'Klaus', active: true },
-  { id: 'gerhard', name: 'Gerhard', active: true },
-  { id: 'rolf', name: 'Rolf', active: true },
-];
+const APP_URL = 'https://skat.roschuba.de/';
+const APP_VERSION = '0.2.1';
 
 const state = {
   players: [],
@@ -19,6 +13,7 @@ const state = {
   settings: { ...DEFAULT_SETTINGS },
   draft: null,       // Entwurf für "Neuer Abend"
   sheet: null,       // { kind: 'game'|'settlement'|'player', ... }
+  update: { status: 'idle', version: null, message: '' },
 };
 
 const $app = document.getElementById('app');
@@ -33,10 +28,6 @@ const cls = n => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
 async function load() {
   await db.open();
   state.players = await db.getAll('players');
-  if (!state.players.length) {
-    await db.putMany('players', DEFAULT_PLAYERS);
-    state.players = [...DEFAULT_PLAYERS];
-  }
   state.evenings = (await db.getAll('evenings')).sort((a, b) => b.date.localeCompare(a.date) || b.created?.localeCompare(a.created ?? '') || 0);
   const s = await db.getAll('settings');
   state.settings = { ...DEFAULT_SETTINGS, ...Object.fromEntries(s.map(x => [x.key, x.value])) };
@@ -101,7 +92,7 @@ function viewHome() {
   return header('Skatliste', null, `<a href="#/stats" title="Statistik">📊</a> <a href="#/settings" title="Einstellungen">⚙️</a>`) + `
     <main>
       <a class="btn primary big" href="#/new" data-action="start-new">＋ Neuer Spielabend</a>
-      ${list || '<p class="muted center">Noch keine Spielabende. Alte Excel-Daten lassen sich unter ⚙️ Einstellungen importieren.</p>'}
+      ${list || '<p class="muted center">Noch keine Spielabende. Lege einen neuen Abend an oder importiere eine Sicherung unter ⚙️ Einstellungen.</p>'}
     </main>`;
 }
 
@@ -362,6 +353,21 @@ function viewStats() {
 
 // ---------- Einstellungen ----------
 
+function updateView() {
+  const { status, version, message } = state.update;
+  const busy = status === 'checking' || status === 'installing';
+  return `<h2>App-Version</h2>
+    <p>Installierte Version: <strong>${esc(APP_VERSION)}</strong></p>
+    <button class="btn" data-action="check-update" ${busy ? 'disabled' : ''}>${status === 'checking' ? 'Prüfe …' : 'Auf Update prüfen'}</button>
+    ${status === 'available' || status === 'installing' ? `<button class="btn primary" data-action="install-update" ${busy ? 'disabled' : ''}>${status === 'installing' ? 'Update wird installiert …' : `Update auf ${esc(version)} installieren`}</button>` : ''}
+    <p class="muted small" role="status">${esc(message)}</p>`;
+}
+
+function renderUpdate() {
+  const section = document.getElementById('app-version');
+  if (section) section.innerHTML = updateView();
+}
+
 function viewSettings() {
   const s = state.settings;
   const players = state.players.map(p => `<li class="row" data-action="edit-player" data-id="${p.id}"><span class="grow ${p.active ? '' : 'muted'}">${esc(p.name)}</span><span class="muted small">${p.active ? '' : 'inaktiv'} ›</span></li>`).join('');
@@ -383,14 +389,13 @@ function viewSettings() {
     <div class="row wrap">
       <button class="btn" data-action="export">Sicherung exportieren (JSON)</button>
       <label class="btn">Sicherung importieren <input type="file" accept="application/json,.json" data-field="import-file" hidden></label>
-      <button class="btn" data-action="import-legacy">Alte Excel-Abende laden</button>
     </div>
     <p class="muted small">${state.evenings.length} Abende · ${state.evenings.reduce((s, e) => s + e.games.length, 0)} Spiele gespeichert. Die Daten liegen nur auf diesem Gerät – regelmäßig exportieren!</p>
     <button class="btn danger" data-action="wipe">Alle Daten löschen</button>
 
     <h2>App weitergeben</h2>
     <button class="btn" data-action="share-app">📱 QR-Code &amp; Link für Mitspieler anzeigen</button>
-    <p class="muted small center">Skatliste · Prototyp v0.1</p>
+    <section id="app-version">${updateView()}</section>
   </main>`;
 }
 
@@ -401,6 +406,94 @@ function toast(msg) {
   if (!t) return;
   t.textContent = msg; t.classList.add('show');
   setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function compareVersions(a, b) {
+  const parse = value => {
+    if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) throw new Error('Ungültige Versionsangabe auf dem Server');
+    const parts = value.split('.').map(Number);
+    if (!parts.every(Number.isSafeInteger)) throw new Error('Ungültige Versionsangabe auf dem Server');
+    return parts;
+  };
+  const left = parse(a), right = parse(b);
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1;
+  }
+  return 0;
+}
+
+async function checkUpdate() {
+  state.update = { status: 'checking', version: null, message: 'Suche nach einer neueren Version …' };
+  renderUpdate();
+  try {
+    const response = await fetch(`version.json?check=${Date.now()}`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Server antwortet mit HTTP ${response.status}`);
+    const data = await response.json();
+    const comparison = compareVersions(data?.version, APP_VERSION);
+    state.update = comparison > 0
+      ? { status: 'available', version: data.version, message: `Version ${data.version} ist verfügbar.` }
+      : { status: 'current', version: null, message: comparison < 0 ? 'Auf dem Server liegt eine ältere Version.' : 'Die App ist auf dem neuesten Stand.' };
+  } catch (error) {
+    console.error('Versionsprüfung fehlgeschlagen:', error);
+    state.update = { status: 'error', version: null, message: `Versionsprüfung fehlgeschlagen: ${error.message}` };
+  }
+  renderUpdate();
+}
+
+function waitForActivation(worker) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(new Error('Die Aktivierung dauert zu lange. Bitte erneut versuchen.')), 30000);
+    function finish(error) {
+      clearTimeout(timer);
+      worker.removeEventListener('statechange', check);
+      if (error) reject(error); else resolve();
+    }
+    function check() {
+      if (worker.state === 'activated') finish();
+      else if (worker.state === 'redundant') finish(new Error('Das Update konnte nicht aktiviert werden.'));
+    }
+    worker.addEventListener('statechange', check);
+    check();
+  });
+}
+
+function workerVersion(worker) {
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => {
+      channel.port1.close();
+      reject(new Error('Die installierte App-Version konnte nicht überprüft werden.'));
+    }, 5000);
+    channel.port1.onmessage = event => {
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(event.data);
+    };
+    worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+  });
+}
+
+async function installUpdate() {
+  const version = state.update.version;
+  state.update = { status: 'installing', version, message: 'Das Update wird geladen …' };
+  renderUpdate();
+  try {
+    if (!('serviceWorker' in navigator)) throw new Error('Dieser Browser unterstützt keine Offline-Updates.');
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) throw new Error('Die Offline-App ist noch nicht bereit. Bitte die App neu öffnen.');
+    await registration.update();
+    const worker = registration.installing || registration.waiting || registration.active;
+    if (!worker) throw new Error('Das Update konnte nicht geladen werden.');
+    if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    await waitForActivation(worker);
+    const installed = await workerVersion(registration.active || worker);
+    if (compareVersions(installed, version) < 0) throw new Error('Die neue Version ist auf dem Server noch nicht vollständig verfügbar.');
+    location.reload();
+  } catch (error) {
+    console.error('Update fehlgeschlagen:', error);
+    state.update = { status: 'available', version, message: `Update fehlgeschlagen: ${error.message}` };
+    renderUpdate();
+  }
 }
 
 function applyImplications(g, field) {
@@ -420,6 +513,8 @@ function applyImplications(g, field) {
 }
 
 const actions = {
+  'check-update': checkUpdate,
+  'install-update': installUpdate,
   'start-new': () => { state.draft = null; },
   'draft-add': d => { state.draft.players.push(d.id); render(); },
   'draft-remove': d => { state.draft.players = state.draft.players.filter(x => x !== d.id); render(); },
@@ -519,14 +614,6 @@ const actions = {
     a.href = URL.createObjectURL(blob); a.download = `skatliste-${today()}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   },
-  'import-legacy': async () => {
-    try {
-      const res = await fetch('data/altdaten.json', { cache: 'no-store' });
-      if (!res.ok) throw new Error(res.statusText);
-      const n = await importData(await res.json());
-      toast(`${n} Abende importiert`); render();
-    } catch (e) { toast('Import fehlgeschlagen: ' + e.message); }
-  },
   'wipe': async () => {
     if (!confirm('Wirklich ALLE Abende, Spieler und Einstellungen löschen?')) return;
     await Promise.all(['players', 'evenings', 'settings'].map(db.clear));
@@ -605,7 +692,7 @@ window.addEventListener('hashchange', () => { state.sheet = null; render(); });
   await load();
   db.persistStorage();
   render();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(error => console.error('Offline-App konnte nicht registriert werden:', error));
   }
 })();

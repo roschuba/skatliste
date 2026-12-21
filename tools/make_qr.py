@@ -7,7 +7,7 @@ import sys
 
 import segno
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "https://roschuba.github.io/skatliste/"
+URL = sys.argv[1] if len(sys.argv) > 1 else "https://skat.roschuba.de/"
 OUT = os.path.join(os.path.dirname(__file__), "..", "icons", "qr.svg")
 
 qr = segno.make(URL, error="m")
